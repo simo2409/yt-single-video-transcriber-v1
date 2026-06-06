@@ -1,0 +1,10 @@
+{
+  "output_dir": "output",
+  "whisper_dir": "/Users/simone/dev_ai/whisper.cpp",
+  "whisper_model": "models/ggml-large-v3-turbo.bin",
+  "language": "it",
+  "output_mp4": false,
+  "output_mp3": false,
+  "output_wav": false,
+  "output_txt": true
+}
