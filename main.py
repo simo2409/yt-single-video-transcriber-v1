@@ -3,7 +3,7 @@ YouTube single-video transcriber: downloads a video as MP4,
 extracts audio as MP3, converts to WAV, and transcribes with whisper.cpp.
 
 Usage:
-    uv run main.py <youtube-url> [--output-dir PATH] [--language LANG]
+    uv run main.py <youtube-url> [--output-dir PATH]
 """
 
 import argparse
@@ -148,13 +148,13 @@ def _is_loop(text: str) -> bool:
     return words.count(top) / len(words) >= 0.4
 
 
-def _run_whisper(wav: Path, whisper_bin: Path, model: Path, whisper_dir: Path, language: str) -> str:
+def _run_whisper(wav: Path, whisper_bin: Path, model: Path, whisper_dir: Path) -> str:
     result = subprocess.run(
         [
             str(whisper_bin),
             "-m", str(model),
             "-f", str(wav.resolve()),
-            "--language", language,
+            "--language", "auto",
         ],
         check=True,
         capture_output=True,
@@ -185,7 +185,6 @@ def transcribe(
     txt: Path,
     whisper_dir: Path,
     whisper_model: str,
-    language: str,
     title: str | None = None,
     upload_date: str | None = None,
 ) -> None:
@@ -204,7 +203,7 @@ def transcribe(
             if pass_num > 0:
                 log(f"  🔄 Pass {pass_num + 1}: restarting from {abs_offset:.1f}s …")
 
-            raw = _run_whisper(current_wav, whisper_bin, model, whisper_dir, language)
+            raw = _run_whisper(current_wav, whisper_bin, model, whisper_dir)
             segments = _parse_segments(raw)
 
             if not segments:
@@ -261,13 +260,11 @@ def main() -> None:
     )
     parser.add_argument("url", help="YouTube video URL")
     parser.add_argument("--output-dir", help="Override output_dir from config.json")
-    parser.add_argument("--language", help="Override transcription language from config.json")
     args = parser.parse_args()
 
     cfg = load_config()
     whisper_dir = Path(cfg["whisper_dir"])
     whisper_model = cfg["whisper_model"]
-    language = args.language or cfg.get("language", "it")
     output_dir = Path(args.output_dir) if args.output_dir else Path(cfg["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -290,8 +287,9 @@ def main() -> None:
     title = meta.get("title", "untitled")
     upload_date = meta.get("upload_date")
 
+    date_prefix = upload_date if upload_date and len(str(upload_date)) == 8 else datetime.now().strftime("%Y%m%d")
     stem = f"{slugify(title)}-{video_id}"
-    video_dir = output_dir / stem
+    video_dir = output_dir / f"{date_prefix}_{stem}"
     video_dir.mkdir(parents=True, exist_ok=True)
 
     mp4_path = video_dir / f"{stem}.mp4"
@@ -316,7 +314,7 @@ def main() -> None:
             log("  ℹ WAV already exists, skipping conversion")
 
         if want_txt and not txt_path.exists():
-            transcribe(wav_path, txt_path, whisper_dir, whisper_model, language, title, upload_date)
+            transcribe(wav_path, txt_path, whisper_dir, whisper_model, title, upload_date)
         elif txt_path.exists():
             log("  ℹ Transcript already exists, skipping transcription")
 
